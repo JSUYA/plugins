@@ -1,3 +1,8 @@
+## 0.12.2
+
+* Fix taps landing to the right of their position when the web view is not at
+  the left edge of the screen.
+
 ## 0.12.1
 
 * Increase the minimum Tizen version to 6.0.
