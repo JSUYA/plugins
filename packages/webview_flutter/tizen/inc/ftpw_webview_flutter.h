@@ -180,43 +180,45 @@ int ftpw_webview_flutter_wv_init(void);
 int ftpw_webview_flutter_wv_shutdown(void);
 int ftpw_webview_flutter_wv_set_arguments(int argc, const char **argv);
 int ftpw_webview_flutter_wv_set_version_policy(int preference);
-void *ftpw_webview_flutter_wv_view_create(void);
-void ftpw_webview_flutter_wv_view_destroy(void *view);
-void ftpw_webview_flutter_wv_view_resize(void *view, int w, int h);
-bool ftpw_webview_flutter_wv_view_focus_set(void *view, int focused);
-bool ftpw_webview_flutter_wv_view_url_set(void *view, const char *url);
-const char *ftpw_webview_flutter_wv_view_url_get(void *view);
-char *ftpw_webview_flutter_wv_view_get_cookies_for_url(void *view,
-                                                       const char *url);
-bool ftpw_webview_flutter_wv_view_url_request_set(void *view, const char *url,
-                                                  wv_http_method_e method,
-                                                  void *headers,
-                                                  const char *body);
-bool ftpw_webview_flutter_wv_view_html_string_load(void *view, const char *html,
-                                                   const char *base_url,
-                                                   const char *unreachable_url);
-bool ftpw_webview_flutter_wv_view_back_possible(void *view);
-bool ftpw_webview_flutter_wv_view_forward_possible(void *view);
-bool ftpw_webview_flutter_wv_view_back(void *view);
-bool ftpw_webview_flutter_wv_view_forward(void *view);
-bool ftpw_webview_flutter_wv_view_reload(void *view);
-bool ftpw_webview_flutter_wv_view_stop(void *view);
-void ftpw_webview_flutter_wv_view_suspend(void *view);
-void ftpw_webview_flutter_wv_view_resume(void *view);
-const char *ftpw_webview_flutter_wv_view_title_get(void *view);
-bool ftpw_webview_flutter_wv_view_user_agent_set(void *view,
-                                                 const char *user_agent);
-const char *ftpw_webview_flutter_wv_view_user_agent_get(void *view);
-bool ftpw_webview_flutter_wv_view_scroll_set(void *view, int x, int y);
-void ftpw_webview_flutter_wv_view_scroll_by(void *view, int dx, int dy);
-bool ftpw_webview_flutter_wv_view_scroll_pos_get(void *view, int *x, int *y);
-bool ftpw_webview_flutter_wv_view_script_execute(
+int ftpw_webview_flutter_wv_view_create(void **view);
+int ftpw_webview_flutter_wv_view_destroy(void *view);
+int ftpw_webview_flutter_wv_view_resize(void *view, int w, int h);
+int ftpw_webview_flutter_wv_view_focus_set(void *view, int focused);
+int ftpw_webview_flutter_wv_view_url_set(void *view, const char *url);
+int ftpw_webview_flutter_wv_view_url_get(void *view, const char **url);
+int ftpw_webview_flutter_wv_view_get_cookies_for_url(void *view,
+                                                     const char *url,
+                                                     char **cookies);
+int ftpw_webview_flutter_wv_view_url_request_set(void *view, const char *url,
+                                                 wv_http_method_e method,
+                                                 void *headers,
+                                                 const char *body);
+int ftpw_webview_flutter_wv_view_html_string_load(void *view, const char *html,
+                                                  const char *base_url,
+                                                  const char *unreachable_url);
+int ftpw_webview_flutter_wv_view_back_possible(void *view, bool *possible);
+int ftpw_webview_flutter_wv_view_forward_possible(void *view, bool *possible);
+int ftpw_webview_flutter_wv_view_back(void *view);
+int ftpw_webview_flutter_wv_view_forward(void *view);
+int ftpw_webview_flutter_wv_view_reload(void *view);
+int ftpw_webview_flutter_wv_view_stop(void *view);
+int ftpw_webview_flutter_wv_view_suspend(void *view);
+int ftpw_webview_flutter_wv_view_resume(void *view);
+int ftpw_webview_flutter_wv_view_title_get(void *view, const char **title);
+int ftpw_webview_flutter_wv_view_user_agent_set(void *view,
+                                                const char *user_agent);
+int ftpw_webview_flutter_wv_view_user_agent_get(void *view,
+                                                const char **user_agent);
+int ftpw_webview_flutter_wv_view_scroll_set(void *view, int x, int y);
+int ftpw_webview_flutter_wv_view_scroll_by(void *view, int dx, int dy);
+int ftpw_webview_flutter_wv_view_scroll_pos_get(void *view, int *x, int *y);
+int ftpw_webview_flutter_wv_view_script_execute(
     void *view, const char *script, wv_view_script_execute_cb callback,
     void *user_data);
-bool ftpw_webview_flutter_wv_view_bg_color_set(void *view, int r, int g, int b,
-                                               int a);
-void *ftpw_webview_flutter_wv_view_context_get(void *view);
-void *ftpw_webview_flutter_wv_view_settings_get(void *view);
+int ftpw_webview_flutter_wv_view_bg_color_set(void *view, int r, int g, int b,
+                                              int a);
+int ftpw_webview_flutter_wv_view_context_get(void *view, void **context);
+int ftpw_webview_flutter_wv_view_settings_get(void *view, void **settings);
 int ftpw_webview_flutter_wv_view_feed_touch_event(
     void *view, wv_touch_event_type_e event_type, void *points,
     wv_modifier_e modifiers);
@@ -233,11 +235,11 @@ int ftpw_webview_flutter_wv_view_send_key_event(void *view,
                                                 int is_press);
 int ftpw_webview_flutter_wv_view_touch_events_enabled_set(void *view,
                                                           int enabled);
-bool ftpw_webview_flutter_wv_view_mouse_events_enabled_set(void *view,
-                                                           bool enabled);
-bool ftpw_webview_flutter_wv_view_key_events_enabled_set(void *view,
-                                                         bool enabled);
-void ftpw_webview_flutter_wv_view_ime_window_set(void *view, void *window);
+int ftpw_webview_flutter_wv_view_mouse_events_enabled_set(void *view,
+                                                          bool enabled);
+int ftpw_webview_flutter_wv_view_key_events_enabled_set(void *view,
+                                                        bool enabled);
+int ftpw_webview_flutter_wv_view_ime_window_set(void *view, void *window);
 int ftpw_webview_flutter_wv_view_add_event_cb(void *view, const char *event,
                                               wv_view_event_cb func,
                                               const void *user_data);
@@ -250,44 +252,47 @@ int ftpw_webview_flutter_wv_view_javascript_confirm_callback_set(
     void *view, wv_view_javascript_confirm_cb callback, void *user_data);
 int ftpw_webview_flutter_wv_view_javascript_prompt_callback_set(
     void *view, wv_view_javascript_prompt_cb callback, void *user_data);
-void ftpw_webview_flutter_wv_view_javascript_alert_reply(void *view);
-void ftpw_webview_flutter_wv_view_javascript_confirm_reply(void *view,
-                                                           bool result);
-void ftpw_webview_flutter_wv_view_javascript_prompt_reply(void *view,
-                                                          const char *result);
-bool ftpw_webview_flutter_wv_view_javascript_message_handler_add(
+int ftpw_webview_flutter_wv_view_javascript_alert_reply(void *view);
+int ftpw_webview_flutter_wv_view_javascript_confirm_reply(void *view,
+                                                          bool result);
+int ftpw_webview_flutter_wv_view_javascript_prompt_reply(void *view,
+                                                         const char *result);
+int ftpw_webview_flutter_wv_view_javascript_message_handler_add(
     void *view, wv_view_script_message_cb callback, const char *name);
-bool ftpw_webview_flutter_wv_view_set_support_video_hole(void *view,
-                                                         void *window,
-                                                         bool enable,
-                                                         bool is_video_window);
-bool ftpw_webview_flutter_wv_view_main_frame_scrollbar_visible_set(
-    void *view, bool visible);
-void *ftpw_webview_flutter_wv_context_cookie_manager_get(void *context);
+int ftpw_webview_flutter_wv_view_set_support_video_hole(void *view,
+                                                        void *window,
+                                                        bool enable,
+                                                        bool is_video_window);
+int ftpw_webview_flutter_wv_view_main_frame_scrollbar_visible_set(void *view,
+                                                                  bool visible);
+int ftpw_webview_flutter_wv_context_cookie_manager_get(void *context,
+                                                       void **cookie_manager);
 int ftpw_webview_flutter_wv_context_cache_model_set(void *context);
 int ftpw_webview_flutter_wv_context_web_storage_delete_all(void *context);
-bool ftpw_webview_flutter_wv_context_resource_cache_clear(void *context);
+int ftpw_webview_flutter_wv_context_resource_cache_clear(void *context);
 int ftpw_webview_flutter_wv_cookie_manager_accept_policy_set(void *manager);
 int ftpw_webview_flutter_wv_cookie_manager_cookies_clear(void *manager);
-void ftpw_webview_flutter_wv_cookie_manager_set_cookie_for_url(
+int ftpw_webview_flutter_wv_cookie_manager_set_cookie_for_url(
     void *manager, const char *cookie_line, const char *url);
-bool ftpw_webview_flutter_wv_settings_javascript_enabled_set(void *settings,
-                                                             bool enable);
-void ftpw_webview_flutter_wv_settings_ime_panel_enabled_set(void *settings,
+int ftpw_webview_flutter_wv_settings_javascript_enabled_set(void *settings,
                                                             bool enable);
-bool ftpw_webview_flutter_wv_settings_force_zoom_set(void *settings,
-                                                     bool enable);
-int ftpw_webview_flutter_wv_error_code_get(void *error);
-const char *ftpw_webview_flutter_wv_error_description_get(void *error);
-const char *ftpw_webview_flutter_wv_error_url_get(void *error);
+int ftpw_webview_flutter_wv_settings_ime_panel_enabled_set(void *settings,
+                                                           bool enable);
+int ftpw_webview_flutter_wv_settings_force_zoom_set(void *settings,
+                                                    bool enable);
+int ftpw_webview_flutter_wv_error_code_get(void *error, int *code);
+int ftpw_webview_flutter_wv_error_description_get(void *error,
+                                                  const char **description);
+int ftpw_webview_flutter_wv_error_url_get(void *error, const char **url);
 int ftpw_webview_flutter_wv_policy_decision_use(void *policy_decision);
-const char *ftpw_webview_flutter_wv_policy_decision_url_get(
-    void *policy_decision);
+int ftpw_webview_flutter_wv_policy_decision_url_get(void *policy_decision,
+                                                    const char **url);
 int ftpw_webview_flutter_wv_policy_decision_response_status_code_get(
-    void *policy_decision);
-wv_console_message_level_e ftpw_webview_flutter_wv_console_message_level_get(
-    void *message);
-const char *ftpw_webview_flutter_wv_console_message_text_get(void *message);
+    void *policy_decision, int *status_code);
+int ftpw_webview_flutter_wv_console_message_level_get(
+    void *message, wv_console_message_level_e *level);
+int ftpw_webview_flutter_wv_console_message_text_get(void *message,
+                                                     const char **text);
 
 #ifdef __cplusplus
 }

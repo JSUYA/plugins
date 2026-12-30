@@ -69,6 +69,37 @@ wv_modifier_e ConvertModifiers(unsigned int modifiers) {
   return static_cast<wv_modifier_e>(wv_modifiers);
 }
 
+template <typename Fn>
+std::string GetWvString(void* handle, Fn fn) {
+  const char* value = nullptr;
+  return (handle && fn(handle, &value) == 0 && value) ? std::string(value) : "";
+}
+
+void* GetWvContext(void* view) {
+  void* context = nullptr;
+  return (view &&
+          ftpw_flutter_inappwebview_wv_view_context_get(view, &context) == 0)
+             ? context
+             : nullptr;
+}
+
+void* GetWvSettings(void* view) {
+  void* settings = nullptr;
+  return (view &&
+          ftpw_flutter_inappwebview_wv_view_settings_get(view, &settings) == 0)
+             ? settings
+             : nullptr;
+}
+
+void* GetWvCookieManager(void* view) {
+  void* context = GetWvContext(view);
+  void* manager = nullptr;
+  return (context && ftpw_flutter_inappwebview_wv_context_cookie_manager_get(
+                         context, &manager) == 0)
+             ? manager
+             : nullptr;
+}
+
 }  // namespace
 
 WvWebViewBackend::WvWebViewBackend(Delegate* delegate) : delegate_(delegate) {}
@@ -104,17 +135,18 @@ void WvWebViewBackend::GlobalShutdown() {
 }
 
 bool WvWebViewBackend::Create(double width, double height, void* window) {
-  view_ = ftpw_flutter_inappwebview_wv_view_create();
-  if (!view_) {
+  view_ = nullptr;
+  if (ftpw_flutter_inappwebview_wv_view_create(&view_) != 0 || !view_) {
+    view_ = nullptr;
     return false;
   }
   ftpw_flutter_inappwebview_wv_view_focus_set(view_, 1);
 
-  void* context = ftpw_flutter_inappwebview_wv_view_context_get(view_);
-  if (context) {
-    void* cookie_manager =
-        ftpw_flutter_inappwebview_wv_context_cookie_manager_get(context);
-    if (cookie_manager) {
+  if (void* context = GetWvContext(view_)) {
+    void* cookie_manager = nullptr;
+    if (ftpw_flutter_inappwebview_wv_context_cookie_manager_get(
+            context, &cookie_manager) == 0 &&
+        cookie_manager) {
       ftpw_flutter_inappwebview_wv_cookie_manager_accept_policy_set(
           cookie_manager, WV_COOKIE_ACCEPT_POLICY_NO_THIRD_PARTY);
     }
@@ -124,9 +156,10 @@ bool WvWebViewBackend::Create(double width, double height, void* window) {
     LOG_WARN("Unable to access the WV context; skipping cookie/cache setup.");
   }
 
-  void* settings = ftpw_flutter_inappwebview_wv_view_settings_get(view_);
-  ftpw_flutter_inappwebview_wv_settings_ime_panel_enabled_set(settings, true);
-  ftpw_flutter_inappwebview_wv_settings_force_zoom_set(settings, true);
+  if (void* settings = GetWvSettings(view_)) {
+    ftpw_flutter_inappwebview_wv_settings_ime_panel_enabled_set(settings, true);
+    ftpw_flutter_inappwebview_wv_settings_force_zoom_set(settings, true);
+  }
   ftpw_flutter_inappwebview_wv_view_ime_window_set(view_, window);
   ftpw_flutter_inappwebview_wv_view_key_events_enabled_set(view_, true);
 #ifdef WEBVIEW_TIZEN_TOUCH_EVENTS_ENABLED
@@ -331,8 +364,8 @@ bool WvWebViewBackend::SendKey(const char* key, const char* string,
   }
 
   if (key && strcmp(key, "XF86Back") == 0 && !is_down) {
-    if (ftpw_flutter_inappwebview_wv_view_back_possible(view_)) {
-      ftpw_flutter_inappwebview_wv_view_back(view_);
+    if (CanGoBack()) {
+      GoBack();
       return true;
     }
     return false;
@@ -369,12 +402,14 @@ void WvWebViewBackend::Stop() {
 }
 
 void WvWebViewBackend::SetJavaScriptEnabled(bool enabled) {
-  ftpw_flutter_inappwebview_wv_settings_javascript_enabled_set(
-      ftpw_flutter_inappwebview_wv_view_settings_get(view_), enabled);
+  if (void* settings = GetWvSettings(view_)) {
+    ftpw_flutter_inappwebview_wv_settings_javascript_enabled_set(settings,
+                                                                 enabled);
+  }
 }
 
 bool WvWebViewBackend::LoadUrl(const std::string& url) {
-  return ftpw_flutter_inappwebview_wv_view_url_set(view_, url.c_str());
+  return ftpw_flutter_inappwebview_wv_view_url_set(view_, url.c_str()) == 0;
 }
 
 bool WvWebViewBackend::LoadUrlRequest(
@@ -395,60 +430,69 @@ bool WvWebViewBackend::LoadUrlRequest(
 
   // NOTE: The WV API rejects a NULL body and expects a NUL-terminated string.
   std::string body_str(body.begin(), body.end());
-  bool ret = ftpw_flutter_inappwebview_wv_view_url_request_set(
+  int ret = ftpw_flutter_inappwebview_wv_view_url_request_set(
       view_, url.c_str(), wv_method, wv_headers, body_str.c_str());
   g_hash_table_destroy(wv_headers);
-  return ret;
+  return ret == 0;
 }
 
 bool WvWebViewBackend::LoadHtmlString(const std::string& html,
                                       const std::string& base_url) {
   return ftpw_flutter_inappwebview_wv_view_html_string_load(
-      view_, html.c_str(), base_url.c_str(), "");
+             view_, html.c_str(), base_url.c_str(), "") == 0;
 }
 
 bool WvWebViewBackend::CanGoBack() {
-  return ftpw_flutter_inappwebview_wv_view_back_possible(view_);
+  bool possible = false;
+  return view_ &&
+         ftpw_flutter_inappwebview_wv_view_back_possible(view_, &possible) ==
+             0 &&
+         possible;
 }
 
 bool WvWebViewBackend::CanGoForward() {
-  return ftpw_flutter_inappwebview_wv_view_forward_possible(view_);
+  bool possible = false;
+  return view_ &&
+         ftpw_flutter_inappwebview_wv_view_forward_possible(view_, &possible) ==
+             0 &&
+         possible;
 }
 
 bool WvWebViewBackend::GoBack() {
-  return ftpw_flutter_inappwebview_wv_view_back(view_);
+  return ftpw_flutter_inappwebview_wv_view_back(view_) == 0;
 }
 
 bool WvWebViewBackend::GoForward() {
-  return ftpw_flutter_inappwebview_wv_view_forward(view_);
+  return ftpw_flutter_inappwebview_wv_view_forward(view_) == 0;
 }
 
 bool WvWebViewBackend::Reload() {
-  return ftpw_flutter_inappwebview_wv_view_reload(view_);
+  return ftpw_flutter_inappwebview_wv_view_reload(view_) == 0;
 }
 
 std::string WvWebViewBackend::GetCurrentUrl() {
-  const char* url = ftpw_flutter_inappwebview_wv_view_url_get(view_);
-  return url ? url : "";
+  return GetWvString(view_, ftpw_flutter_inappwebview_wv_view_url_get);
 }
 
 int32_t WvWebViewBackend::GetProgress() {
-  if (!view_) {
-    return 0;
-  }
-  double progress = ftpw_flutter_inappwebview_wv_view_load_progress_get(view_);
-  if (progress < 0) {
+  double progress = 0.0;
+  if (!view_ ||
+      ftpw_flutter_inappwebview_wv_view_load_progress_get(view_, &progress) !=
+          0 ||
+      progress < 0) {
     return 0;
   }
   return static_cast<int32_t>(progress * 100);
 }
 
 double WvWebViewBackend::GetScale() {
-  if (!view_) {
+  double scale = 1.0;
+  if (!view_ ||
+      ftpw_flutter_inappwebview_wv_view_scale_get(view_, &scale) != 0 ||
+      scale <= 0) {
     return 1.0;
   }
-  double scale = ftpw_flutter_inappwebview_wv_view_scale_get(view_);
-  return scale > 0 ? scale : 1.0;
+  return scale;
 }
 
 void WvWebViewBackend::SetScale(double scale, int32_t x, int32_t y) {
@@ -460,9 +504,9 @@ void WvWebViewBackend::EvaluateJavaScript(
     std::function<void(bool success, const char* result_value)> callback) {
   auto* callback_ptr =
       new std::function<void(bool, const char*)>(std::move(callback));
-  if (!ftpw_flutter_inappwebview_wv_view_script_execute(
+  if (ftpw_flutter_inappwebview_wv_view_script_execute(
           view_, javascript.c_str(), &WvWebViewBackend::OnEvaluateJavaScript,
-          callback_ptr)) {
+          callback_ptr) != 0) {
     LOG_WARN("wv_view_script_execute failed.");
     (*callback_ptr)(false, nullptr);
     delete callback_ptr;
@@ -470,15 +514,13 @@ void WvWebViewBackend::EvaluateJavaScript(
 }
 
 void WvWebViewBackend::ClearCache() {
-  void* context = ftpw_flutter_inappwebview_wv_view_context_get(view_);
-  if (context) {
+  if (void* context = GetWvContext(view_)) {
     ftpw_flutter_inappwebview_wv_context_resource_cache_clear(context);
   }
 }
 
 std::string WvWebViewBackend::GetTitle() {
-  const char* title = ftpw_flutter_inappwebview_wv_view_title_get(view_);
-  return title ? title : "";
+  return GetWvString(view_, ftpw_flutter_inappwebview_wv_view_title_get);
 }
 
 void WvWebViewBackend::ScrollTo(int32_t x, int32_t y) {
@@ -486,7 +528,15 @@ void WvWebViewBackend::ScrollTo(int32_t x, int32_t y) {
 }
 
 void WvWebViewBackend::GetScrollPosition(int32_t* x, int32_t* y) {
-  ftpw_flutter_inappwebview_wv_view_scroll_pos_get(view_, x, y);
+  if (!view_ ||
+      ftpw_flutter_inappwebview_wv_view_scroll_pos_get(view_, x, y) != 0) {
+    if (x) {
+      *x = 0;
+    }
+    if (y) {
+      *y = 0;
+    }
+  }
 }
 
 void WvWebViewBackend::SetBackgroundColor(int r, int g, int b, int a) {
@@ -498,14 +548,13 @@ void WvWebViewBackend::SetUserAgent(const std::string& user_agent) {
 }
 
 std::string WvWebViewBackend::GetUserAgent() {
-  const char* user_agent =
-      ftpw_flutter_inappwebview_wv_view_user_agent_get(view_);
-  return user_agent ? user_agent : "";
+  return GetWvString(view_, ftpw_flutter_inappwebview_wv_view_user_agent_get);
 }
 
 void WvWebViewBackend::EnableZoom(bool enabled) {
-  ftpw_flutter_inappwebview_wv_settings_force_zoom_set(
-      ftpw_flutter_inappwebview_wv_view_settings_get(view_), enabled);
+  if (void* settings = GetWvSettings(view_)) {
+    ftpw_flutter_inappwebview_wv_settings_force_zoom_set(settings, enabled);
+  }
 }
 
 void WvWebViewBackend::JavaScriptAlertReply() {
@@ -521,18 +570,10 @@ void WvWebViewBackend::JavaScriptPromptReply(const char* result) {
 }
 
 bool WvWebViewBackend::ClearCookies() {
-  if (!view_) {
-    return false;
-  }
-  void* context = ftpw_flutter_inappwebview_wv_view_context_get(view_);
-  void* cookie_manager =
-      context ? ftpw_flutter_inappwebview_wv_context_cookie_manager_get(context)
-              : nullptr;
-  if (cookie_manager) {
-    ftpw_flutter_inappwebview_wv_cookie_manager_cookies_clear(cookie_manager);
-    return true;
-  }
-  return false;
+  void* cookie_manager = GetWvCookieManager(view_);
+  return cookie_manager &&
+         ftpw_flutter_inappwebview_wv_cookie_manager_cookies_clear(
+             cookie_manager) == 0;
 }
 
 void WvWebViewBackend::OnFrameRendered(void* obj, void* event_info,
@@ -548,15 +589,15 @@ void WvWebViewBackend::OnLoadStarted(void* obj, void* event_info,
   WvWebViewBackend* backend = static_cast<WvWebViewBackend*>(user_data);
   ftpw_flutter_inappwebview_wv_view_main_frame_scrollbar_visible_set(
       backend->view_, true);
-  const char* url = ftpw_flutter_inappwebview_wv_view_url_get(backend->view_);
-  backend->delegate_->OnLoadStarted(url ? url : "");
+  backend->delegate_->OnLoadStarted(
+      GetWvString(backend->view_, ftpw_flutter_inappwebview_wv_view_url_get));
 }
 
 void WvWebViewBackend::OnLoadFinished(void* obj, void* event_info,
                                       void* user_data) {
   WvWebViewBackend* backend = static_cast<WvWebViewBackend*>(user_data);
-  const char* url = ftpw_flutter_inappwebview_wv_view_url_get(backend->view_);
-  backend->delegate_->OnLoadFinished(url ? url : "");
+  backend->delegate_->OnLoadFinished(
+      GetWvString(backend->view_, ftpw_flutter_inappwebview_wv_view_url_get));
 }
 
 void WvWebViewBackend::OnProgress(void* obj, void* event_info,
@@ -574,24 +615,29 @@ void WvWebViewBackend::OnLoadError(void* obj, void* event_info,
                                    void* user_data) {
   WvWebViewBackend* backend = static_cast<WvWebViewBackend*>(user_data);
   void* error = static_cast<void*>(event_info);
-  const char* description =
-      ftpw_flutter_inappwebview_wv_error_description_get(error);
-  const char* url = ftpw_flutter_inappwebview_wv_error_url_get(error);
+  int code = -1;
+  if (!error ||
+      ftpw_flutter_inappwebview_wv_error_code_get(error, &code) != 0) {
+    code = -1;
+  }
   backend->delegate_->OnLoadError(
-      ftpw_flutter_inappwebview_wv_error_code_get(error),
-      description ? description : "", url ? url : "");
+      code,
+      GetWvString(error, ftpw_flutter_inappwebview_wv_error_description_get),
+      GetWvString(error, ftpw_flutter_inappwebview_wv_error_url_get));
 }
 
 void WvWebViewBackend::OnConsoleMessage(void* obj, void* event_info,
                                         void* user_data) {
   WvWebViewBackend* backend = static_cast<WvWebViewBackend*>(user_data);
   void* message = static_cast<void*>(event_info);
-  wv_console_message_level_e log_level =
-      ftpw_flutter_inappwebview_wv_console_message_level_get(message);
-  const char* text =
-      ftpw_flutter_inappwebview_wv_console_message_text_get(message);
-  backend->delegate_->OnConsoleMessage(ConvertLogLevelToString(log_level),
-                                       text ? text : "");
+  wv_console_message_level_e log_level = WV_CONSOLE_MESSAGE_LEVEL_NULL;
+  if (message) {
+    ftpw_flutter_inappwebview_wv_console_message_level_get(message, &log_level);
+  }
+  backend->delegate_->OnConsoleMessage(
+      ConvertLogLevelToString(log_level),
+      GetWvString(message,
+                  ftpw_flutter_inappwebview_wv_console_message_text_get));
 }
 
 void WvWebViewBackend::OnNavigationPolicy(void* obj, void* event_info,
@@ -599,12 +645,10 @@ void WvWebViewBackend::OnNavigationPolicy(void* obj, void* event_info,
   WvWebViewBackend* backend = static_cast<WvWebViewBackend*>(user_data);
   void* policy_decision = static_cast<void*>(event_info);
 
-  const char* current_url =
-      ftpw_flutter_inappwebview_wv_view_url_get(backend->view_);
-  const std::string url_before_navigation = current_url ? current_url : "";
-  const char* url =
-      ftpw_flutter_inappwebview_wv_policy_decision_url_get(policy_decision);
-  const std::string requested_url = url ? url : "";
+  const std::string url_before_navigation =
+      GetWvString(backend->view_, ftpw_flutter_inappwebview_wv_view_url_get);
+  const std::string requested_url = GetWvString(
+      policy_decision, ftpw_flutter_inappwebview_wv_policy_decision_url_get);
   ftpw_flutter_inappwebview_wv_policy_decision_use(policy_decision);
 
   backend->delegate_->OnNavigationPolicyDecide(requested_url,
@@ -614,8 +658,8 @@ void WvWebViewBackend::OnNavigationPolicy(void* obj, void* event_info,
 void WvWebViewBackend::OnUrlChange(void* obj, void* event_info,
                                    void* user_data) {
   WvWebViewBackend* backend = static_cast<WvWebViewBackend*>(user_data);
-  const char* url = ftpw_flutter_inappwebview_wv_view_url_get(backend->view_);
-  backend->delegate_->OnUrlChanged(url ? url : "");
+  backend->delegate_->OnUrlChanged(
+      GetWvString(backend->view_, ftpw_flutter_inappwebview_wv_view_url_get));
 }
 
 void WvWebViewBackend::OnTitleChange(void* obj, void* event_info,
@@ -638,9 +682,9 @@ void WvWebViewBackend::OnEvaluateJavaScript(void* obj, const char* result_value,
 bool WvWebViewBackend::OnJavaScriptAlertDialog(void* view, const char* message,
                                                void* data) {
   WvWebViewBackend* backend = static_cast<WvWebViewBackend*>(data);
-  const char* url = ftpw_flutter_inappwebview_wv_view_url_get(backend->view_);
-  backend->delegate_->OnJavaScriptAlertDialog(message ? message : "",
-                                              url ? url : "");
+  backend->delegate_->OnJavaScriptAlertDialog(
+      message ? message : "",
+      GetWvString(backend->view_, ftpw_flutter_inappwebview_wv_view_url_get));
   return true;
 }
 
@@ -648,9 +692,9 @@ bool WvWebViewBackend::OnJavaScriptConfirmDialog(void* view,
                                                  const char* message,
                                                  void* data) {
   WvWebViewBackend* backend = static_cast<WvWebViewBackend*>(data);
-  const char* url = ftpw_flutter_inappwebview_wv_view_url_get(backend->view_);
-  backend->delegate_->OnJavaScriptConfirmDialog(message ? message : "",
-                                                url ? url : "");
+  backend->delegate_->OnJavaScriptConfirmDialog(
+      message ? message : "",
+      GetWvString(backend->view_, ftpw_flutter_inappwebview_wv_view_url_get));
   return true;
 }
 
@@ -658,8 +702,8 @@ bool WvWebViewBackend::OnJavaScriptPromptDialog(void* view, const char* message,
                                                 const char* default_text,
                                                 void* data) {
   WvWebViewBackend* backend = static_cast<WvWebViewBackend*>(data);
-  const char* url = ftpw_flutter_inappwebview_wv_view_url_get(backend->view_);
   backend->delegate_->OnJavaScriptPromptDialog(
-      message ? message : "", default_text ? default_text : "", url ? url : "");
+      message ? message : "", default_text ? default_text : "",
+      GetWvString(backend->view_, ftpw_flutter_inappwebview_wv_view_url_get));
   return true;
 }
